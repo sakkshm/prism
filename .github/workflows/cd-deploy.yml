@@ -1,0 +1,81 @@
+# Deploy after a green CI run on main, or on demand. Terraform registers the
+# new API task definition and CodeDeploy moves blue -> green behind the ALB.
+# A crash dispatch deploys SIMULATE_CRASH=1 so the 5xx alarm rolls back.
+#
+# Requires the AWS_CI_ROLE_ARN repository variable (infra/bootstrap output
+# ci_role_arn) and the state bucket/lock table created by infra/bootstrap.
+name: cd-deploy
+
+on:
+  workflow_run:
+    workflows: [ci-security]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      simulate_crash:
+        description: Deploy the API with SIMULATE_CRASH=1 to prove rollback
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  TF_IN_AUTOMATION: "1"
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # The image job in ci-security tagged both images with the first 12 hex
+      # characters of the commit sha.
+      - name: tag
+        id: meta
+        env:
+          CI_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          sha=${CI_SHA:-$(git rev-parse HEAD)}
+          echo "tag=${sha:0:12}" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - name: terraform init
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          terraform -chdir=infra/environments/dev init -input=false \
+            -backend-config="bucket=prism-tfstate-$account" \
+            -backend-config="key=dev/terraform.tfstate" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="dynamodb_table=prism-tflock" \
+            -backend-config="encrypt=true"
+
+      - name: deploy
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          CRASH: ${{ inputs.simulate_crash }}
+        run: |
+          if [ "$CRASH" = "true" ]; then
+            bash scripts/deploy.sh dev "$TAG" crash
+          else
+            bash scripts/deploy.sh dev "$TAG"
+          fi
