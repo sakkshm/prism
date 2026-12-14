@@ -33,8 +33,26 @@ terraform -chdir="$dir" apply -input=false -auto-approve \
   -var "simulate_crash=$crash"
 
 app=$(terraform -chdir="$dir" output -raw codedeploy_app_name)
-group=$(terraform -chdir="$dir" output -raw codedeploy_deployment_group_name)
 task_def=$(terraform -chdir="$dir" output -raw api_task_definition_arn)
+
+# Accounts where CodeDeploy is unavailable use the ECS rolling controller.
+# Terraform ignores the service's task_definition, so roll it here instead.
+if [ -z "$app" ]; then
+  cluster=$(terraform -chdir="$dir" output -raw cluster_name)
+  service=$(terraform -chdir="$dir" output -raw api_service_name)
+
+  aws ecs update-service \
+    --cluster "$cluster" \
+    --service "$service" \
+    --task-definition "$task_def" \
+    --force-new-deployment \
+    --query 'service.serviceName' --output text
+
+  echo "ECS rolling deployment started (CodeDeploy disabled)"
+  exit 0
+fi
+
+group=$(terraform -chdir="$dir" output -raw codedeploy_deployment_group_name)
 
 appspec=$(jq -cn --arg td "$task_def" '{
   version: 0.0,

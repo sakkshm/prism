@@ -80,9 +80,10 @@ module "compute" {
 
   kms_key_arn = module.storage.kms_key_arn
 
-  api_image_tag    = var.api_image_tag
-  worker_image_tag = var.worker_image_tag
-  simulate_crash   = var.simulate_crash
+  api_image_tag     = var.api_image_tag
+  worker_image_tag  = var.worker_image_tag
+  simulate_crash    = var.simulate_crash
+  enable_codedeploy = var.enable_codedeploy
 }
 
 module "observability" {
@@ -104,6 +105,7 @@ module "observability" {
 
 module "cicd" {
   source = "../../modules/cicd"
+  count  = var.enable_codedeploy ? 1 : 0
 
   project = var.project
   env     = var.env

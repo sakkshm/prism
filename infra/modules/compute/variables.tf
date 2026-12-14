@@ -140,3 +140,9 @@ variable "simulate_crash" {
   type        = bool
   default     = false
 }
+
+variable "enable_codedeploy" {
+  description = "Blue/green controller. Set false in accounts where CodeDeploy is unavailable; rollouts then use ECS rolling deployments."
+  type        = bool
+  default     = true
+}

@@ -49,3 +49,9 @@ variable "simulate_crash" {
   type        = bool
   default     = false
 }
+
+variable "enable_codedeploy" {
+  description = "Use the CodeDeploy blue/green controller. Turn off when the account cannot use CodeDeploy."
+  type        = bool
+  default     = true
+}

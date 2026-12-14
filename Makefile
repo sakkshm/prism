@@ -8,8 +8,11 @@ TAG ?= $(shell git rev-parse --short HEAD)
 ECR ?= $(shell aws sts get-caller-identity --query Account --output text 2>/dev/null).dkr.ecr.$(REGION).amazonaws.com
 API_REPO ?= $(ECR)/prism-api-$(TF_ENV)
 WORKER_REPO ?= $(ECR)/prism-worker-$(TF_ENV)
+API ?= http://localhost:8080
+N ?= 15
+C ?= 4
 
-.PHONY: build test fmt vet tidy check worker-local images image-api image-worker ecr-login push-images tf-fmt tf-validate tf-bootstrap tf-init tf-plan tf-apply tf-destroy deploy deploy-crash
+.PHONY: build test fmt vet tidy check worker-local images image-api image-worker ecr-login push-images tf-fmt tf-validate tf-bootstrap tf-init tf-plan tf-apply tf-destroy url deploy deploy-crash load-test poison teardown
 
 build:
 	$(GO) build ./...
@@ -100,3 +103,18 @@ deploy: tf-init
 # CodeDeploy rolls traffic back to blue.
 deploy-crash: tf-init
 	bash scripts/deploy.sh $(TF_ENV) $(TAG) crash
+
+# --- demo helpers ------------------------------------------------------------
+
+# Pass the ALB DNS name: make load-test API=http://$(terraform -chdir=infra/environments/dev output -raw alb_dns_name)
+url:
+	@terraform -chdir=$(TF_DIR) output -raw alb_dns_name
+
+load-test:
+	$(GO) run ./scripts/loadtest -api $(API) -n $(N) -concurrency $(C)
+
+poison:
+	bash scripts/inject_poison_pill.sh $(API)
+
+teardown: tf-init
+	bash scripts/teardown.sh $(TF_ENV)

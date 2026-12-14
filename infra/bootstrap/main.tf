@@ -67,9 +67,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 data "aws_iam_policy_document" "ci_trust" {
   statement {
-    effect    = "Allow"
-    actions   = ["sts:AssumeRoleWithWebIdentity"]
-    resources = ["*"]
+    effect  = "Allow"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
 
     principals {
       type        = "Federated"

@@ -91,9 +91,9 @@ output "alerts_topic_arn" {
 }
 
 output "codedeploy_app_name" {
-  value = module.cicd.app_name
+  value = try(module.cicd[0].app_name, "")
 }
 
 output "codedeploy_deployment_group_name" {
-  value = module.cicd.deployment_group_name
+  value = try(module.cicd[0].deployment_group_name, "")
 }

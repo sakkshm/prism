@@ -407,7 +407,7 @@ resource "aws_ecs_service" "api" {
   launch_type     = "FARGATE"
 
   deployment_controller {
-    type = "CODE_DEPLOY"
+    type = var.enable_codedeploy ? "CODE_DEPLOY" : "ECS"
   }
 
   health_check_grace_period_seconds = 30
@@ -425,7 +425,8 @@ resource "aws_ecs_service" "api" {
   }
 
   # CodeDeploy owns the task definition and the target group weights after the
-  # first deploy; Terraform only owns the service itself.
+  # first deploy; Terraform only owns the service itself. Without CodeDeploy,
+  # scripts/deploy.sh rolls the service with update-service instead.
   lifecycle {
     ignore_changes = [task_definition, load_balancer]
   }
