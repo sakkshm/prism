@@ -17,6 +17,8 @@
 
 # terraform
 **/.terraform/
+infra/modules/*/.terraform.lock.hcl
+infra/bootstrap/.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 *.tfplan

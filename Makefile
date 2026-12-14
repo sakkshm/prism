@@ -1,7 +1,11 @@
 GO ?= go
 OUT ?= /tmp/prism-out
+TF ?= terraform
+TF_ENV ?= dev
+TF_DIR ?= infra/environments/$(TF_ENV)
+REGION ?= ap-south-1
 
-.PHONY: build test fmt vet tidy check worker-local
+.PHONY: build test fmt vet tidy check worker-local tf-fmt tf-validate tf-bootstrap tf-init tf-plan tf-apply tf-destroy
 
 build:
 	$(GO) build ./...
@@ -23,3 +27,37 @@ check: fmt vet test
 worker-local:
 	@test -n "$(IN)" || { echo "usage: make worker-local IN=clip.mp4 [OUT=/tmp/prism-out]"; exit 1; }
 	$(GO) run ./services/worker/cmd/worker -local "$(IN)" -out "$(OUT)"
+
+tf-fmt:
+	$(TF) fmt -recursive infra
+
+# Offline: downloads providers and validates every module and the selected
+# environment. Does not read or write anything in AWS.
+tf-validate: tf-fmt
+	@set -e; for d in infra/bootstrap infra/modules/* infra/environments/*; do \
+		echo "== $$d"; \
+		$(TF) -chdir=$$d init -backend=false -input=false >/dev/null; \
+		$(TF) -chdir=$$d validate; \
+	done
+
+# One-time, with admin credentials. Creates state bucket, lock table, CI role.
+tf-bootstrap:
+	$(TF) -chdir=infra/bootstrap init -input=false
+	$(TF) -chdir=infra/bootstrap apply -auto-approve
+
+tf-init:
+	$(TF) -chdir=$(TF_DIR) init -input=false -reconfigure \
+		-backend-config="bucket=$$($(TF) -chdir=infra/bootstrap output -raw state_bucket)" \
+		-backend-config="key=$(TF_ENV)/terraform.tfstate" \
+		-backend-config="region=$(REGION)" \
+		-backend-config="dynamodb_table=$$($(TF) -chdir=infra/bootstrap output -raw lock_table)" \
+		-backend-config="encrypt=true"
+
+tf-plan: tf-init
+	$(TF) -chdir=$(TF_DIR) plan -input=false -var-file=$(TF_ENV).tfvars -out=plan.tfplan
+
+tf-apply: tf-init
+	$(TF) -chdir=$(TF_DIR) apply -input=false -var-file=$(TF_ENV).tfvars -auto-approve
+
+tf-destroy: tf-init
+	$(TF) -chdir=$(TF_DIR) destroy -input=false -var-file=$(TF_ENV).tfvars -auto-approve

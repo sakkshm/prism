@@ -1,0 +1,55 @@
+# Same modules as ../dev/main.tf on purpose: prod differs only by values in
+# prod.tfvars and by its state key (prod/terraform.tfstate). Keep the two files
+# in sync; nothing here is applied unless someone runs make with TF_ENV=prod.
+
+terraform {
+  required_version = ">= 1.9"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+
+  backend "s3" {}
+}
+
+provider "aws" {
+  region = var.region
+
+  default_tags {
+    tags = {
+      Project     = var.project
+      Environment = var.env
+      Owner       = var.owner
+      ManagedBy   = "terraform"
+    }
+  }
+}
+
+module "networking" {
+  source = "../../modules/networking"
+
+  project  = var.project
+  env      = var.env
+  vpc_cidr = var.vpc_cidr
+  az_count = var.az_count
+}
+
+module "storage" {
+  source = "../../modules/storage"
+
+  project = var.project
+  env     = var.env
+}
+
+module "messaging" {
+  source = "../../modules/messaging"
+
+  project        = var.project
+  env            = var.env
+  raw_bucket_id  = module.storage.raw_bucket_id
+  raw_bucket_arn = module.storage.raw_bucket_arn
+  kms_key_arn    = module.storage.kms_key_arn
+}
