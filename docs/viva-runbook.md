@@ -143,7 +143,9 @@ attempt, keeping the DLQ for infrastructure failures.
 ## 4. Security answers
 
 - No long-lived AWS keys. GitHub Actions assumes `prism-ci` through OIDC with a
-  `repo:sakkshm/prism:*` subject condition.
+  `repo:sakkshm/prism:*` subject condition (plus GitHub's newer
+  `repo:sakkshm@<id>/prism@<id>:*` subject form, which the trust policy
+  allows alongside the legacy one).
 - Separate roles: ECS execution role for image pull and logs, API task role for
   S3 presign and DynamoDB, worker task role for S3, SQS, DynamoDB, KMS and EMF.
 - S3 buckets are private, with public access blocked and SSE-KMS default

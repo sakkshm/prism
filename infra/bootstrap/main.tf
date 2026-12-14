@@ -81,10 +81,16 @@ data "aws_iam_policy_document" "ci_trust" {
       values   = ["sts.amazonaws.com"]
     }
 
+    # GitHub now mints sub as repo:<owner>@<owner_id>/<repo>@<repo_id>:<ref>,
+    # alongside the legacy repo:<owner>/<repo>:<ref> form. Allow both; the
+    # numeric IDs are stable for this owner and repo.
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      values = [
+        "repo:${var.github_repo}:*",
+        "repo:sakkshm@43210805/prism@1495810427:*",
+      ]
     }
   }
 }
