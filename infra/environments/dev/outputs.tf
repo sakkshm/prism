@@ -77,3 +77,23 @@ output "prod_listener_arn" {
 output "test_listener_arn" {
   value = module.compute.test_listener_arn
 }
+
+output "api_task_definition_arn" {
+  value = module.compute.api_task_definition_arn
+}
+
+output "dashboard_name" {
+  value = module.observability.dashboard_name
+}
+
+output "alerts_topic_arn" {
+  value = module.observability.alerts_topic_arn
+}
+
+output "codedeploy_app_name" {
+  value = module.cicd.app_name
+}
+
+output "codedeploy_deployment_group_name" {
+  value = module.cicd.deployment_group_name
+}

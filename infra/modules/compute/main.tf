@@ -187,6 +187,12 @@ data "aws_iam_policy_document" "worker_task" {
   }
 
   statement {
+    sid       = "DlqDepth"
+    actions   = ["sqs:GetQueueAttributes"]
+    resources = [var.dlq_arn]
+  }
+
+  statement {
     sid       = "WriteOutputs"
     actions   = ["s3:PutObject"]
     resources = ["${var.processed_bucket_arn}/outputs/*"]
@@ -237,7 +243,7 @@ resource "aws_ecs_task_definition" "api" {
       protocol      = "tcp"
     }]
 
-    environment = [
+    environment = concat([
       { name = "RAW_BUCKET", value = var.raw_bucket },
       { name = "PROCESSED_BUCKET", value = var.processed_bucket },
       { name = "JOBS_TABLE", value = var.jobs_table_name },
@@ -246,7 +252,10 @@ resource "aws_ecs_task_definition" "api" {
       { name = "WORKER_CLUSTER", value = aws_ecs_cluster.main.name },
       { name = "WORKER_SERVICE", value = aws_ecs_service.worker.name },
       { name = "REVISION", value = var.api_image_tag },
-    ]
+      { name = "ENV", value = var.env },
+      ], var.simulate_crash ? [
+      { name = "SIMULATE_CRASH", value = "1" },
+    ] : [])
 
     logConfiguration = {
       logDriver = "awslogs"
@@ -286,6 +295,8 @@ resource "aws_ecs_task_definition" "worker" {
       { name = "PROCESSED_BUCKET", value = var.processed_bucket },
       { name = "JOBS_TABLE", value = var.jobs_table_name },
       { name = "QUEUE_URL", value = var.queue_url },
+      { name = "DLQ_URL", value = var.dlq_url },
+      { name = "ENV", value = var.env },
     ]
 
     logConfiguration = {

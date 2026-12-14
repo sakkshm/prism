@@ -16,7 +16,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 
 	"github.com/sakkshm/prism/internal/awsx"
+	"github.com/sakkshm/prism/internal/job"
 	"github.com/sakkshm/prism/services/worker/internal/consumer"
+	"github.com/sakkshm/prism/services/worker/internal/telemetry"
 	"github.com/sakkshm/prism/services/worker/internal/transcoder"
 )
 
@@ -47,7 +49,7 @@ func runAWS() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := awsx.RequireEnv("RAW_BUCKET", "PROCESSED_BUCKET", "JOBS_TABLE", "QUEUE_URL"); err != nil {
+	if err := awsx.RequireEnv("RAW_BUCKET", "PROCESSED_BUCKET", "JOBS_TABLE", "QUEUE_URL", "DLQ_URL"); err != nil {
 		return err
 	}
 
@@ -59,19 +61,43 @@ func runAWS() error {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	owner, _ := os.Hostname()
 
+	env := os.Getenv("ENV")
+	if env == "" {
+		env = "dev"
+	}
+	dlq := awsx.NewSQS(sqs.NewFromConfig(cfg), os.Getenv("DLQ_URL"))
+
 	c := &consumer.Consumer{
 		Queue:     queueAdapter{q: awsx.NewSQS(sqs.NewFromConfig(cfg), os.Getenv("QUEUE_URL"))},
 		Store:     awsx.NewDynamo(dynamodb.NewFromConfig(cfg), os.Getenv("JOBS_TABLE")),
 		Blob:      awsx.NewS3(cfg),
 		Processor: consumer.ProcessorFunc(transcoder.Process),
+		Telemetry: &workerTelemetry{rec: telemetry.New(os.Stdout, env), dlq: dlq},
 		RawBucket: os.Getenv("RAW_BUCKET"),
 		OutBucket: os.Getenv("PROCESSED_BUCKET"),
 		Owner:     owner,
 		Log:       logger,
 	}
 
-	logger.Info("worker started", "owner", owner)
+	logger.Info("worker started", "owner", owner, "env", env)
 	return c.Run(ctx)
+}
+
+// workerTelemetry stamps each EMF line with the current DLQ depth.
+type workerTelemetry struct {
+	rec *telemetry.Recorder
+	dlq *awsx.SQS
+}
+
+func (t *workerTelemetry) Job(ctx context.Context, jobID string, res job.Result) error {
+	m := telemetry.Metrics{
+		DurationMs:     res.TranscodeMs,
+		CompressionPct: res.CompressionPct(),
+	}
+	if depth, _, err := t.dlq.Depth(ctx); err == nil {
+		m.DLQMessages = depth
+	}
+	return t.rec.Job(jobID, m)
 }
 
 // queueAdapter maps the shared SQS client onto the consumer's Queue port.
@@ -103,10 +129,7 @@ func runLocal(input, out string) error {
 		return err
 	}
 
-	compression := 0.0
-	if res.InputBytes > 0 {
-		compression = 100 * (1 - float64(res.OutputBytes)/float64(res.InputBytes))
-	}
+	compression := res.CompressionPct()
 
 	fmt.Printf("source     %s\n", input)
 	fmt.Printf("media      %.2fs %dx%d\n", res.DurationSec, res.Width, res.Height)

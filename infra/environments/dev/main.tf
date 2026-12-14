@@ -82,4 +82,41 @@ module "compute" {
 
   api_image_tag    = var.api_image_tag
   worker_image_tag = var.worker_image_tag
+  simulate_crash   = var.simulate_crash
+}
+
+module "observability" {
+  source = "../../modules/observability"
+
+  project = var.project
+  env     = var.env
+
+  alb_arn_suffix              = module.compute.alb_arn_suffix
+  api_target_group_arn_suffix = module.compute.api_target_group_arn_suffix
+  cluster_name                = module.compute.cluster_name
+  worker_service_name         = module.compute.worker_service_name
+
+  queue_name = module.messaging.queue_name
+  dlq_name   = module.messaging.dlq_name
+
+  alarm_email = var.alarm_email
+}
+
+module "cicd" {
+  source = "../../modules/cicd"
+
+  project = var.project
+  env     = var.env
+
+  cluster_name                = module.compute.cluster_name
+  api_service_name            = module.compute.api_service_name
+  api_target_group_name       = module.compute.api_target_group_name
+  api_target_group_green_name = module.compute.api_target_group_green_name
+  prod_listener_arn           = module.compute.prod_listener_arn
+  test_listener_arn           = module.compute.test_listener_arn
+
+  alarm_names = [
+    module.observability.api_5xx_alarm_name,
+    module.observability.unhealthy_hosts_alarm_name,
+  ]
 }

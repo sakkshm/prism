@@ -134,3 +134,9 @@ variable "log_retention_days" {
   type    = number
   default = 7
 }
+
+variable "simulate_crash" {
+  description = "Sets SIMULATE_CRASH on the API task so /healthz returns 500. Used for the CodeDeploy rollback drill."
+  type        = bool
+  default     = false
+}

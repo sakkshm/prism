@@ -37,3 +37,15 @@ variable "worker_image_tag" {
   type    = string
   default = "latest"
 }
+
+variable "alarm_email" {
+  description = "Optional email for CloudWatch and Budget alerts. AWS sends one confirmation link."
+  type        = string
+  default     = ""
+}
+
+variable "simulate_crash" {
+  description = "Break /healthz on purpose to prove CodeDeploy rollback. Never leave this true."
+  type        = bool
+  default     = false
+}

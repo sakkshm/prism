@@ -68,6 +68,14 @@ type Result struct {
 	TranscodeMs int64
 }
 
+// CompressionPct is how much smaller the rendering is than the upload.
+func (r Result) CompressionPct() float64 {
+	if r.InputBytes <= 0 {
+		return 0
+	}
+	return 100 * (1 - float64(r.OutputBytes)/float64(r.InputBytes))
+}
+
 // ValidFilename reports whether the extension is one the pipeline accepts.
 func ValidFilename(name string) bool {
 	switch strings.ToLower(path.Ext(name)) {

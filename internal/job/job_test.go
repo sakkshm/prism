@@ -54,6 +54,24 @@ func TestRawKeyRoundTrip(t *testing.T) {
 	}
 }
 
+func TestCompressionPct(t *testing.T) {
+	tests := []struct {
+		name       string
+		input, out int64
+		want       float64
+	}{
+		{"half", 1000, 500, 50},
+		{"none", 1000, 1000, 0},
+		{"unknown input", 0, 100, 0},
+	}
+	for _, tt := range tests {
+		got := Result{InputBytes: tt.input, OutputBytes: tt.out}.CompressionPct()
+		if got != tt.want {
+			t.Errorf("%s: CompressionPct = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
 func TestParseRawKeyRejects(t *testing.T) {
 	for _, key := range []string{"", "uploads/", "uploads/job-1", "outputs/job-1/a.mp4", "jobs/a.mp4"} {
 		if id, ok := ParseRawKey(key); ok {

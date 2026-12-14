@@ -56,6 +56,11 @@ type Processor interface {
 	Process(ctx context.Context, input, outDir string) (job.Result, error)
 }
 
+// Telemetry records one finished job. Optional; a nil Telemetry is skipped.
+type Telemetry interface {
+	Job(ctx context.Context, jobID string, res job.Result) error
+}
+
 // ProcessorFunc adapts transcoder.Process to Processor.
 type ProcessorFunc func(ctx context.Context, input, outDir string) (job.Result, error)
 
@@ -69,6 +74,7 @@ type Consumer struct {
 	Store      JobStore
 	Blob       Blob
 	Processor  Processor
+	Telemetry  Telemetry
 	RawBucket  string
 	OutBucket  string
 	Owner      string
@@ -176,6 +182,12 @@ func (c *Consumer) process(ctx context.Context, j job.Job, key string) error {
 	}
 	if err := c.Store.Complete(ctx, j.ID, res); err != nil {
 		return fmt.Errorf("complete: %w", err)
+	}
+	// Telemetry is best effort: a lost metric must never fail a finished job.
+	if c.Telemetry != nil {
+		if err := c.Telemetry.Job(ctx, j.ID, res); err != nil {
+			c.log().Warn("telemetry failed", "job_id", j.ID, "err", err)
+		}
 	}
 	return nil
 }

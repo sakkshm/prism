@@ -134,6 +134,10 @@ Operational note: once the controller is `CODE_DEPLOY`, ECS refuses
 `aws deploy create-deployment`, so the Makefile gets a `make deploy` target for
 it.
 
+ECS `deployment_circuit_breaker` does not apply to a `CODE_DEPLOY` service, so
+the equivalent guard is CodeDeploy `auto_rollback` on `DEPLOYMENT_FAILURE` and
+`DEPLOYMENT_STOP_ON_ALARM`, wired to the API 5xx and unhealthy-host alarms.
+
 ### M7: CI/CD
 
 - `ci-security.yml`: gofmt check, `go vet`, `go test -race ./...`, gitleaks,

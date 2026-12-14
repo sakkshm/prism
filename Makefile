@@ -9,7 +9,7 @@ ECR ?= $(shell aws sts get-caller-identity --query Account --output text 2>/dev/
 API_REPO ?= $(ECR)/prism-api-$(TF_ENV)
 WORKER_REPO ?= $(ECR)/prism-worker-$(TF_ENV)
 
-.PHONY: build test fmt vet tidy check worker-local images image-api image-worker ecr-login push-images tf-fmt tf-validate tf-bootstrap tf-init tf-plan tf-apply tf-destroy
+.PHONY: build test fmt vet tidy check worker-local images image-api image-worker ecr-login push-images tf-fmt tf-validate tf-bootstrap tf-init tf-plan tf-apply tf-destroy deploy deploy-crash
 
 build:
 	$(GO) build ./...
@@ -87,3 +87,16 @@ tf-apply: tf-init
 
 tf-destroy: tf-init
 	$(TF) -chdir=$(TF_DIR) destroy -input=false -var-file=$(TF_ENV).tfvars -auto-approve
+
+# --- rollouts ----------------------------------------------------------------
+# CodeDeploy owns the API service (CODE_DEPLOY controller), so a rollout is an
+# apply (registers the new task definition) plus create-deployment. Push the
+# images for the tag first: make push-images TAG=$(TAG).
+
+deploy: tf-init
+	bash scripts/deploy.sh $(TF_ENV) $(TAG)
+
+# Same tag, SIMULATE_CRASH=1: /healthz returns 500, the 5xx alarm fires and
+# CodeDeploy rolls traffic back to blue.
+deploy-crash: tf-init
+	bash scripts/deploy.sh $(TF_ENV) $(TAG) crash
