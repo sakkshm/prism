@@ -1,0 +1,29 @@
+# build output
+/bin/
+*.test
+
+# local scratch
+/tmp/
+
+# sample media
+*.mp4
+*.mov
+*.webm
+*.mkv
+
+# secrets and local env
+.env
+.env.*
+
+# terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+
+# editors
+.idea/
+.vscode/
