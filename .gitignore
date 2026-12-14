@@ -29,3 +29,4 @@ override.tf.json
 # editors
 .idea/
 .vscode/
+.playwright-mcp
