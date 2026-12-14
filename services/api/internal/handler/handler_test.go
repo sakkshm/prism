@@ -487,6 +487,9 @@ func TestJobPageServesHTML(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
 		t.Fatalf("content type = %q", ct)
 	}
+	if cc := rec.Header().Get("Cache-Control"); cc != "no-cache" {
+		t.Errorf("cache control = %q, want no-cache so polls never serve a stale page", cc)
+	}
 	body := rec.Body.String()
 	for _, want := range []string{"prism job", "job.js", "renditions"} {
 		if !strings.Contains(body, want) {

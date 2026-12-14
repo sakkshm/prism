@@ -362,5 +362,5 @@
 
   setInterval(pollHealth, 3000);
   setInterval(pollMetrics, 3000);
-  setInterval(pollJobs, 4000);
+  setInterval(pollJobs, 2000);
 })();

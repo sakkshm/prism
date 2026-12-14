@@ -11,13 +11,19 @@ import (
 //go:embed all:static
 var files embed.FS
 
-// Handler serves static/ at the root of the mux.
+// Handler serves static/ at the root of the mux. Assets are never cached:
+// the console polls every few seconds and a stale app.js would silently keep
+// showing the old behavior after a deploy.
 func Handler() http.Handler {
 	sub, err := fs.Sub(files, "static")
 	if err != nil {
 		panic("web: " + err.Error())
 	}
-	return http.FileServer(http.FS(sub))
+	fs := http.FileServer(http.FS(sub))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		fs.ServeHTTP(w, r)
+	})
 }
 
 // JobPage serves the per-job detail page. The page reads the job id from the
@@ -29,6 +35,7 @@ func JobPage() http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
 		w.Write(page)
 	})
 }
