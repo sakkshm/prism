@@ -7,7 +7,16 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
 
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
+
+	"github.com/sakkshm/prism/internal/awsx"
+	"github.com/sakkshm/prism/services/worker/internal/consumer"
 	"github.com/sakkshm/prism/services/worker/internal/transcoder"
 )
 
@@ -29,7 +38,63 @@ func main() {
 		return
 	}
 
-	log.Fatal("no mode selected: use -local <file> -out <dir>")
+	if err := runAWS(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func runAWS() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := awsx.RequireEnv("RAW_BUCKET", "PROCESSED_BUCKET", "JOBS_TABLE", "QUEUE_URL"); err != nil {
+		return err
+	}
+
+	cfg, err := awsx.LoadConfig(ctx)
+	if err != nil {
+		return err
+	}
+
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	owner, _ := os.Hostname()
+
+	c := &consumer.Consumer{
+		Queue:     queueAdapter{q: awsx.NewSQS(sqs.NewFromConfig(cfg), os.Getenv("QUEUE_URL"))},
+		Store:     awsx.NewDynamo(dynamodb.NewFromConfig(cfg), os.Getenv("JOBS_TABLE")),
+		Blob:      awsx.NewS3(cfg),
+		Processor: consumer.ProcessorFunc(transcoder.Process),
+		RawBucket: os.Getenv("RAW_BUCKET"),
+		OutBucket: os.Getenv("PROCESSED_BUCKET"),
+		Owner:     owner,
+		Log:       logger,
+	}
+
+	logger.Info("worker started", "owner", owner)
+	return c.Run(ctx)
+}
+
+// queueAdapter maps the shared SQS client onto the consumer's Queue port.
+type queueAdapter struct{ q *awsx.SQS }
+
+func (a queueAdapter) Receive(ctx context.Context, max int) ([]consumer.Message, error) {
+	msgs, err := a.q.Receive(ctx, max)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]consumer.Message, len(msgs))
+	for i, m := range msgs {
+		out[i] = consumer.Message{ReceiptHandle: m.ReceiptHandle, Body: m.Body, ReceiveCount: m.ReceiveCount}
+	}
+	return out, nil
+}
+
+func (a queueAdapter) Delete(ctx context.Context, receiptHandle string) error {
+	return a.q.Delete(ctx, receiptHandle)
+}
+
+func (a queueAdapter) ExtendVisibility(ctx context.Context, receiptHandle string, seconds int32) error {
+	return a.q.ExtendVisibility(ctx, receiptHandle, seconds)
 }
 
 func runLocal(input, out string) error {

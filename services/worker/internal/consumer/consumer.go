@@ -34,12 +34,14 @@ type Queue interface {
 // Claim outcomes. Claim also returns the current item when returning
 // ErrAlreadyClaimed so the caller can tell a finished job from a running one.
 var (
-	ErrAlreadyClaimed = errors.New("job already claimed")
-	ErrNotFound       = errors.New("job not found")
+	ErrAlreadyClaimed = job.ErrAlreadyClaimed
+	ErrNotFound       = job.ErrNotFound
 )
 
 type JobStore interface {
 	Claim(ctx context.Context, jobID, owner string) (job.Job, error)
+	// Touch refreshes claimed_at so a long transcode keeps its claim.
+	Touch(ctx context.Context, jobID string) error
 	Complete(ctx context.Context, jobID string, res job.Result) error
 	Fail(ctx context.Context, jobID, reason string) error
 }
@@ -135,7 +137,7 @@ func (c *Consumer) Handle(ctx context.Context, m Message) error {
 		return fmt.Errorf("claim %s: %w", id, err)
 	}
 
-	stop := c.heartbeat(ctx, m.ReceiptHandle)
+	stop := c.heartbeat(ctx, j.ID, m.ReceiptHandle)
 	defer stop()
 
 	if err := c.process(ctx, j, key); err != nil {
@@ -178,10 +180,10 @@ func (c *Consumer) process(ctx context.Context, j job.Job, key string) error {
 	return nil
 }
 
-// heartbeat extends the message visibility until the returned stop func is
-// called. Without it a multi-minute transcode would be redelivered and
-// double-processed.
-func (c *Consumer) heartbeat(ctx context.Context, receiptHandle string) (stop func()) {
+// heartbeat extends the message visibility and refreshes the job claim until
+// the returned stop func is called. Without it a multi-minute transcode would
+// be redelivered and double-processed.
+func (c *Consumer) heartbeat(ctx context.Context, jobID, receiptHandle string) (stop func()) {
 	interval := c.Heartbeat
 	if interval <= 0 {
 		interval = 20 * time.Second
@@ -202,6 +204,9 @@ func (c *Consumer) heartbeat(ctx context.Context, receiptHandle string) (stop fu
 				return
 			case <-t.C:
 				ectx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				if err := c.Store.Touch(ectx, jobID); err != nil {
+					c.log().Warn("claim touch failed", "err", err, "job_id", jobID)
+				}
 				if err := c.Queue.ExtendVisibility(ectx, receiptHandle, extend); err != nil {
 					c.log().Warn("visibility extend failed", "err", err)
 				}

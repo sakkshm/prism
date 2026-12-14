@@ -62,10 +62,12 @@ func (q *fakeQueue) extendCount() int {
 }
 
 type fakeStore struct {
+	mu        sync.Mutex
 	claimErr  error
 	item      job.Job
 	completed []job.Result
 	failed    []string
+	touches   int
 }
 
 func (s *fakeStore) Claim(_ context.Context, id, _ string) (job.Job, error) {
@@ -76,6 +78,19 @@ func (s *fakeStore) Claim(_ context.Context, id, _ string) (job.Job, error) {
 	}
 	j.Status = job.StatusProcessing
 	return j, nil
+}
+
+func (s *fakeStore) Touch(_ context.Context, _ string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.touches++
+	return nil
+}
+
+func (s *fakeStore) touchCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.touches
 }
 
 func (s *fakeStore) Complete(_ context.Context, _ string, res job.Result) error {
@@ -268,7 +283,7 @@ func TestHandleIgnoresKeyOutsideUploads(t *testing.T) {
 }
 
 func TestHeartbeatExtendsUntilStopped(t *testing.T) {
-	c, q, _, _ := newTestConsumer(t)
+	c, q, s, _ := newTestConsumer(t)
 	q.extendCh = make(chan struct{}, 8)
 	c.Heartbeat = 5 * time.Millisecond
 
@@ -298,9 +313,13 @@ func TestHeartbeatExtendsUntilStopped(t *testing.T) {
 	}
 
 	settled := q.extendCount()
+	touched := s.touchCount()
 	time.Sleep(30 * time.Millisecond)
 	if now := q.extendCount(); now != settled {
 		t.Errorf("heartbeat still running after Handle returned: %d -> %d", settled, now)
+	}
+	if touched < 2 {
+		t.Errorf("claim touched %d times, want at least 2", touched)
 	}
 }
 

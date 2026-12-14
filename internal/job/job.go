@@ -3,9 +3,16 @@
 package job
 
 import (
+	"errors"
 	"path"
 	"path/filepath"
 	"strings"
+)
+
+// Sentinels shared by the store and the services that read it.
+var (
+	ErrNotFound       = errors.New("job not found")
+	ErrAlreadyClaimed = errors.New("job already claimed")
 )
 
 // Status is the job lifecycle state stored in DynamoDB.
