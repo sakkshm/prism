@@ -26,3 +26,14 @@ variable "az_count" {
   type    = number
   default = 2
 }
+
+variable "api_image_tag" {
+  description = "API image tag applied by Terraform. CI passes the commit sha."
+  type        = string
+  default     = "latest"
+}
+
+variable "worker_image_tag" {
+  type    = string
+  default = "latest"
+}

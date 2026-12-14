@@ -1,0 +1,7 @@
+.git
+.gitignore
+docs
+infra
+**/*.md
+**/.terraform*
+**/.DS_Store

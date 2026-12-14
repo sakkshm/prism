@@ -37,3 +37,43 @@ output "dlq_url" {
 output "dlq_arn" {
   value = module.messaging.dlq_arn
 }
+
+output "alb_url" {
+  value = "http://${module.compute.alb_dns_name}"
+}
+
+output "cluster_name" {
+  value = module.compute.cluster_name
+}
+
+output "api_service_name" {
+  value = module.compute.api_service_name
+}
+
+output "worker_service_name" {
+  value = module.compute.worker_service_name
+}
+
+output "api_repository_url" {
+  value = module.compute.api_repository_url
+}
+
+output "worker_repository_url" {
+  value = module.compute.worker_repository_url
+}
+
+output "api_target_group_name" {
+  value = module.compute.api_target_group_name
+}
+
+output "api_target_group_green_name" {
+  value = module.compute.api_target_group_green_name
+}
+
+output "prod_listener_arn" {
+  value = module.compute.prod_listener_arn
+}
+
+output "test_listener_arn" {
+  value = module.compute.test_listener_arn
+}

@@ -4,8 +4,12 @@ TF ?= terraform
 TF_ENV ?= dev
 TF_DIR ?= infra/environments/$(TF_ENV)
 REGION ?= ap-south-1
+TAG ?= $(shell git rev-parse --short HEAD)
+ECR ?= $(shell aws sts get-caller-identity --query Account --output text 2>/dev/null).dkr.ecr.$(REGION).amazonaws.com
+API_REPO ?= $(ECR)/prism-api-$(TF_ENV)
+WORKER_REPO ?= $(ECR)/prism-worker-$(TF_ENV)
 
-.PHONY: build test fmt vet tidy check worker-local tf-fmt tf-validate tf-bootstrap tf-init tf-plan tf-apply tf-destroy
+.PHONY: build test fmt vet tidy check worker-local images image-api image-worker ecr-login push-images tf-fmt tf-validate tf-bootstrap tf-init tf-plan tf-apply tf-destroy
 
 build:
 	$(GO) build ./...
@@ -27,6 +31,28 @@ check: fmt vet test
 worker-local:
 	@test -n "$(IN)" || { echo "usage: make worker-local IN=clip.mp4 [OUT=/tmp/prism-out]"; exit 1; }
 	$(GO) run ./services/worker/cmd/worker -local "$(IN)" -out "$(OUT)"
+
+# --- images ------------------------------------------------------------------
+# Both images are linux/arm64 because the ECS tasks are Graviton. Docker Desktop
+# and CI need qemu for this; on an arm64 host it is native.
+
+images: image-api image-worker
+
+image-api:
+	docker build -t $(API_REPO):$(TAG) -f services/api/Dockerfile .
+
+image-worker:
+	docker build -t $(WORKER_REPO):$(TAG) -f services/worker/Dockerfile .
+
+ecr-login:
+	@test -n "$(ECR)" || { echo "no ECR host: run make with AWS credentials or ECR=..."; exit 1; }
+	@aws ecr get-login-password --region $(REGION) | docker login --username AWS --password-stdin $(ECR)
+
+push-images: images ecr-login
+	docker push $(API_REPO):$(TAG)
+	docker push $(WORKER_REPO):$(TAG)
+
+# --- terraform ---------------------------------------------------------------
 
 tf-fmt:
 	$(TF) fmt -recursive infra

@@ -53,3 +53,35 @@ module "messaging" {
   raw_bucket_arn = module.storage.raw_bucket_arn
   kms_key_arn    = module.storage.kms_key_arn
 }
+
+module "compute" {
+  source = "../../modules/compute"
+
+  project = var.project
+  env     = var.env
+
+  vpc_id                   = module.networking.vpc_id
+  public_subnet_ids        = module.networking.public_subnet_ids
+  alb_security_group_id    = module.networking.alb_security_group_id
+  api_security_group_id    = module.networking.api_security_group_id
+  worker_security_group_id = module.networking.worker_security_group_id
+
+  raw_bucket           = module.storage.raw_bucket_id
+  raw_bucket_arn       = module.storage.raw_bucket_arn
+  processed_bucket     = module.storage.processed_bucket_id
+  processed_bucket_arn = module.storage.processed_bucket_arn
+
+  jobs_table_name = module.storage.jobs_table_name
+  jobs_table_arn  = module.storage.jobs_table_arn
+
+  queue_arn  = module.messaging.queue_arn
+  queue_url  = module.messaging.queue_url
+  queue_name = module.messaging.queue_name
+  dlq_arn    = module.messaging.dlq_arn
+  dlq_url    = module.messaging.dlq_url
+
+  kms_key_arn = module.storage.kms_key_arn
+
+  api_image_tag    = var.api_image_tag
+  worker_image_tag = var.worker_image_tag
+}
