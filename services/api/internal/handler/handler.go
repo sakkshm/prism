@@ -110,6 +110,7 @@ func New(cfg Config, store Store, presign Presigner, blob Blob, metrics Metrics)
 	mux.HandleFunc("GET /v1/jobs/{id}/media/{path...}", h.media)
 	mux.HandleFunc("GET /v1/metrics", h.snapshot)
 	mux.HandleFunc("GET /healthz", h.health)
+	mux.Handle("GET /jobs/{id}", web.JobPage())
 	mux.Handle("GET /", web.Handler())
 	h.mux = mux
 

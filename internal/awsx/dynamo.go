@@ -156,6 +156,27 @@ func (d *Dynamo) Complete(ctx context.Context, id string, res job.Result) error 
 	return err
 }
 
+// Release returns a retryable failed job to PENDING so the next SQS delivery
+// can claim it. Without this the fresh claimed_at makes the retry look like a
+// duplicate and the message is dropped before maxReceiveCount.
+func (d *Dynamo) Release(ctx context.Context, id string) error {
+	_, err := d.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:           aws.String(d.table),
+		Key:                 jobKey(id),
+		UpdateExpression:    aws.String("SET #status = :pending REMOVE claimed_at, #owner"),
+		ConditionExpression: aws.String("#status = :processing"),
+		ExpressionAttributeNames: map[string]string{
+			"#status": "status",
+			"#owner":  "owner",
+		},
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pending":    attr(string(job.StatusPending)),
+			":processing": attr(string(job.StatusProcessing)),
+		},
+	})
+	return err
+}
+
 func (d *Dynamo) Fail(ctx context.Context, id, reason string) error {
 	_, err := d.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:        aws.String(d.table),

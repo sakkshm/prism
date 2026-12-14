@@ -288,6 +288,92 @@ video {
   margin-top: 10px;
 }
 
+.thumbs.three { grid-template-columns: repeat(3, 1fr); }
+.thumbs a { display: block; }
+
+a.jname {
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--faint);
+}
+a.jname:hover { color: var(--warn); border-color: var(--warn); }
+
+/* --- per-job detail page ------------------------------------------------- */
+
+.back {
+  color: var(--muted);
+  text-decoration: none;
+}
+.back:hover { color: var(--text); }
+
+main.detail {
+  max-width: 1100px;
+  margin: 0 auto;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.detail-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 16px;
+  align-items: start;
+}
+
+.levels-box { display: flex; flex-direction: column; gap: 4px; }
+.levels { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.levels .btn { min-width: 52px; }
+.levels-box .hint { margin: 0; }
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.fact { display: flex; flex-direction: column; gap: 2px; }
+.fact .k {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.fact .v {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  word-break: break-all;
+}
+
+table.renditions {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.renditions th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--faint);
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+}
+.renditions td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+  color: var(--muted);
+}
+.renditions td:first-child { color: var(--text); }
+.renditions a { color: var(--warn); text-decoration: none; }
+.renditions a:hover { text-decoration: underline; }
+
+@media (max-width: 900px) {
+  .detail-player { grid-template-columns: 1fr; }
+  .thumbs.three { grid-template-columns: 1fr; }
+}
+
 .thumbs figure { margin: 0; }
 .thumbs img {
   width: 100%;

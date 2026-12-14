@@ -67,6 +67,7 @@ type fakeStore struct {
 	item      job.Job
 	completed []job.Result
 	failed    []string
+	released  []string
 	touches   int
 }
 
@@ -100,6 +101,11 @@ func (s *fakeStore) Complete(_ context.Context, _ string, res job.Result) error 
 
 func (s *fakeStore) Fail(_ context.Context, id, reason string) error {
 	s.failed = append(s.failed, id+": "+reason)
+	return nil
+}
+
+func (s *fakeStore) Release(_ context.Context, id string) error {
+	s.released = append(s.released, id)
 	return nil
 }
 
@@ -253,6 +259,9 @@ func TestHandleKeepsMessageBeforeLastAttempt(t *testing.T) {
 	}
 	if len(s.failed) != 0 {
 		t.Errorf("failed = %v, want none before the last attempt", s.failed)
+	}
+	if len(s.released) != 1 {
+		t.Errorf("released = %v, want the claim returned for the next delivery", s.released)
 	}
 	if len(q.deleted) != 0 {
 		t.Errorf("deleted = %v, want none", q.deleted)

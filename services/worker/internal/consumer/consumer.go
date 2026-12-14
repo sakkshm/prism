@@ -44,6 +44,8 @@ type JobStore interface {
 	Touch(ctx context.Context, jobID string) error
 	Complete(ctx context.Context, jobID string, res job.Result) error
 	Fail(ctx context.Context, jobID, reason string) error
+	// Release returns a retryable failure to PENDING for the next delivery.
+	Release(ctx context.Context, jobID string) error
 }
 
 // Blob is the S3 surface. UploadDir uploads dir recursively under prefix.
@@ -152,6 +154,8 @@ func (c *Consumer) Handle(ctx context.Context, m Message) error {
 			if ferr := c.Store.Fail(ctx, id, err.Error()); ferr != nil {
 				c.log().Error("mark failed", "job_id", id, "err", ferr)
 			}
+		} else if rerr := c.Store.Release(ctx, id); rerr != nil {
+			c.log().Error("release claim", "job_id", id, "err", rerr)
 		}
 		return err
 	}

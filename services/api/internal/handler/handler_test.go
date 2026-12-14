@@ -477,6 +477,24 @@ func TestMediaRejectsBadPaths(t *testing.T) {
 	}
 }
 
+func TestJobPageServesHTML(t *testing.T) {
+	x := newHarness(t, nil)
+
+	rec := x.do(http.MethodGet, "/jobs/job-123", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
+		t.Fatalf("content type = %q", ct)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"prism job", "job.js", "renditions"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+}
+
 func TestMediaRejectsInvalidJobID(t *testing.T) {
 	x := newHarness(t, nil)
 

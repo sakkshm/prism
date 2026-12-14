@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>prism job</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>prism</div>
+    <div class="topbar-right">
+      <span class="badge" id="badge">loading</span>
+      <a class="back" href="/">&larr; console</a>
+    </div>
+  </header>
+
+  <main class="detail">
+    <section class="panel">
+      <div class="panel-head">
+        <h2 id="title">job</h2>
+        <span class="mono" id="job-id"></span>
+      </div>
+
+      <div class="detail-player">
+        <video id="video" controls playsinline></video>
+        <aside class="levels-box">
+          <span class="k">quality</span>
+          <div class="levels" id="levels"><span class="hint">loading</span></div>
+          <p class="hint" id="active-level">-</p>
+          <p class="hint" id="state-note"></p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>input</h2>
+      <div class="facts" id="input-facts"></div>
+    </section>
+
+    <section class="panel">
+      <h2>output renditions</h2>
+      <table class="renditions">
+        <thead>
+          <tr><th>name</th><th>resolution</th><th>bitrate</th><th>vs input</th><th>playlist</th></tr>
+        </thead>
+        <tbody id="renditions"><tr><td colspan="5" class="hint">loading</td></tr></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>extracted images</h2>
+      <div class="thumbs three" id="thumbs"></div>
+    </section>
+
+    <section class="panel">
+      <h2>files</h2>
+      <div class="facts" id="files"></div>
+    </section>
+  </main>
+
+  <script src="/hls.light.min.js"></script>
+  <script src="/job.js"></script>
+</body>
+</html>

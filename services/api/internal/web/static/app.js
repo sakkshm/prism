@@ -48,14 +48,15 @@
 
   function pollMetrics() {
     return api("/v1/metrics").then(function (m) {
-      $("m-visible").textContent = m.queue_visible;
-      $("m-inflight").textContent = m.queue_in_flight;
+      // queued/processing come from the job list instead: SQS only refreshes
+      // its approximate counts about once a minute, which looks frozen in a
+      // short demo. The other two are real-time enough.
       $("m-dlq").textContent = m.dlq_visible;
       $("m-workers").textContent = m.workers_running;
       $("revision").textContent = m.revision ? "rev " + m.revision.slice(0, 7) : "rev -";
       renderCells(m.workers_running);
     }).catch(function () {
-      ["m-visible", "m-inflight", "m-dlq", "m-workers"].forEach(function (id) {
+      ["m-dlq", "m-workers"].forEach(function (id) {
         $(id).textContent = "-";
       });
     });
@@ -110,6 +111,17 @@
     list.replaceChildren();
     $("empty").hidden = jobs.length > 0;
     jobs.forEach(function (j) { list.appendChild(jobRow(j)); });
+
+    // shortcut: counts cover the latest 50 jobs the list returns; fine for a
+    // demo, replace with a DynamoDB status count if the table grows.
+    var pending = 0, processing = 0;
+    jobs.forEach(function (j) {
+      var s = String(j.status).toLowerCase();
+      if (s === "pending") pending++;
+      else if (s === "processing") processing++;
+    });
+    $("m-visible").textContent = pending;
+    $("m-inflight").textContent = processing;
   }
 
   function jobRow(j) {
@@ -121,10 +133,13 @@
     badge.className = "badge " + status;
     badge.textContent = status;
 
-    var name = document.createElement("span");
+    var name = document.createElement("a");
     name.className = "jname";
+    name.href = "/jobs/" + encodeURIComponent(j.id);
+    name.target = "_blank";
+    name.rel = "noopener";
     name.textContent = j.filename;
-    name.title = j.filename;
+    name.title = "open input, renditions and latency in a new tab";
 
     var meta = document.createElement("span");
     meta.className = "jmeta";
