@@ -82,6 +82,8 @@ module "compute" {
 
   api_image_tag     = var.api_image_tag
   worker_image_tag  = var.worker_image_tag
+  worker_desired    = var.worker_desired
+  worker_min        = var.worker_min
   simulate_crash    = var.simulate_crash
   enable_codedeploy = var.enable_codedeploy
 }

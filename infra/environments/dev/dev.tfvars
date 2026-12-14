@@ -10,7 +10,7 @@ az_count = 2
 enable_codedeploy = false
 
 # Keep one worker warm for demo responsiveness (no scale-from-zero delay).
-worker_desired = 1
-worker_min     = 1
+worker_desired   = 1
+worker_min       = 1
 api_image_tag    = "cdeff79"
 worker_image_tag = "cdeff79"

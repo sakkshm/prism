@@ -77,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: aquasecurity/trivy-action@0.36.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -131,7 +131,7 @@ jobs:
           tags: ${{ steps.ecr.outputs.registry }}/prism-dev-worker:${{ steps.meta.outputs.tag }}
 
       - name: scan pushed image
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: ${{ steps.ecr.outputs.registry }}/prism-dev-api:${{ steps.meta.outputs.tag }}

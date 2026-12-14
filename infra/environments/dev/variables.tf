@@ -44,6 +44,18 @@ variable "alarm_email" {
   default     = ""
 }
 
+variable "worker_desired" {
+  description = "Dev keeps one worker warm so the demo never waits on scale-from-zero."
+  type        = number
+  default     = 1
+}
+
+variable "worker_min" {
+  description = "Autoscaling floor. 1 in dev for demo responsiveness; prod uses the module default 0."
+  type        = number
+  default     = 1
+}
+
 variable "simulate_crash" {
   description = "Break /healthz on purpose to prove CodeDeploy rollback. Never leave this true."
   type        = bool
