@@ -6,8 +6,8 @@ TF_DIR ?= infra/environments/$(TF_ENV)
 REGION ?= ap-south-1
 TAG ?= $(shell git rev-parse --short HEAD)
 ECR ?= $(shell aws sts get-caller-identity --query Account --output text 2>/dev/null).dkr.ecr.$(REGION).amazonaws.com
-API_REPO ?= $(ECR)/prism-api-$(TF_ENV)
-WORKER_REPO ?= $(ECR)/prism-worker-$(TF_ENV)
+API_REPO ?= $(ECR)/prism-$(TF_ENV)-api
+WORKER_REPO ?= $(ECR)/prism-$(TF_ENV)-worker
 API ?= http://localhost:8080
 N ?= 15
 C ?= 4
@@ -92,9 +92,11 @@ tf-destroy: tf-init
 	$(TF) -chdir=$(TF_DIR) destroy -input=false -var-file=$(TF_ENV).tfvars -auto-approve
 
 # --- rollouts ----------------------------------------------------------------
-# CodeDeploy owns the API service (CODE_DEPLOY controller), so a rollout is an
-# apply (registers the new task definition) plus create-deployment. Push the
-# images for the tag first: make push-images TAG=$(TAG).
+# Where CodeDeploy is available it owns the API service (CODE_DEPLOY
+# controller), so a rollout is an apply (registers the new task definition) plus
+# create-deployment. Where it is not, scripts/deploy.sh falls back to an ECS
+# rolling deployment. Push the images for the tag first:
+# make push-images TAG=$(TAG).
 
 deploy: tf-init
 	bash scripts/deploy.sh $(TF_ENV) $(TAG)

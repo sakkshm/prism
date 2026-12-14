@@ -119,7 +119,7 @@ jobs:
           file: services/api/Dockerfile
           platforms: linux/arm64
           push: true
-          tags: ${{ steps.ecr.outputs.registry }}/prism-api-dev:${{ steps.meta.outputs.tag }}
+          tags: ${{ steps.ecr.outputs.registry }}/prism-dev-api:${{ steps.meta.outputs.tag }}
 
       - name: worker
         uses: docker/build-push-action@v7
@@ -128,13 +128,13 @@ jobs:
           file: services/worker/Dockerfile
           platforms: linux/arm64
           push: true
-          tags: ${{ steps.ecr.outputs.registry }}/prism-worker-dev:${{ steps.meta.outputs.tag }}
+          tags: ${{ steps.ecr.outputs.registry }}/prism-dev-worker:${{ steps.meta.outputs.tag }}
 
       - name: scan pushed image
         uses: aquasecurity/trivy-action@0.36.0
         with:
           scan-type: image
-          image-ref: ${{ steps.ecr.outputs.registry }}/prism-api-dev:${{ steps.meta.outputs.tag }}
+          image-ref: ${{ steps.ecr.outputs.registry }}/prism-dev-api:${{ steps.meta.outputs.tag }}
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
