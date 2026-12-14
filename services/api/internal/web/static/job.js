@@ -130,11 +130,68 @@
         var td = document.createElement("td");
         td.appendChild(link);
         tr.appendChild(td);
+
+        // Download this rendition as one file: fetch its variant playlist,
+        // pull every segment and save the concatenation (a valid MPEG-TS
+        // stream). Sizes differ per rendition because bitrates do.
+        var dlTd = document.createElement("td");
+        var dl = document.createElement("button");
+        dl.className = "btn ghost small";
+        var approx = j.duration_sec && r.bandwidth ? " (~" + bytes(r.bandwidth * j.duration_sec / 8) + ")" : "";
+        dl.textContent = "download " + r.height + "p" + approx;
+        dl.addEventListener("click", function () { downloadRendition(j, r, dl); });
+        dlTd.appendChild(dl);
+        tr.appendChild(dlTd);
         body.appendChild(tr);
       });
     }).catch(function (err) {
       body.replaceChildren(text("tr", err.message, "hint"));
     });
+  }
+
+  function downloadRendition(j, r, btn) {
+    btn.disabled = true;
+    btn.textContent = "preparing...";
+    var variantUrl = j.media.master.replace(/[^/]+$/, "") + r.uri;
+    var base = variantUrl.replace(/[^/]+$/, "");
+    fetch(variantUrl, { cache: "no-store" })
+      .then(function (res) { if (!res.ok) throw new Error("playlist " + res.status); return res.text(); })
+      .then(function (pl) {
+        var segs = pl.split(/\r?\n/).map(function (l) { return l.trim(); })
+          .filter(function (l) { return l && l[0] !== "#"; });
+        if (!segs.length) throw new Error("no segments in " + r.uri);
+        btn.textContent = "fetching 0/" + segs.length;
+        var chain = Promise.resolve([]);
+        segs.forEach(function (seg, i) {
+          chain = chain.then(function (bufs) {
+            return fetch(base + seg, { cache: "no-store" }).then(function (res) {
+              if (!res.ok) throw new Error("segment " + res.status);
+              return res.arrayBuffer();
+            }).then(function (buf) {
+              btn.textContent = "fetching " + (i + 1) + "/" + segs.length;
+              bufs.push(buf);
+              return bufs;
+            });
+          });
+        });
+        return chain;
+      })
+      .then(function (bufs) {
+        var blob = new Blob(bufs, { type: "video/mp2t" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        var stem = (j.filename || "job").replace(/\.[^.]+$/, "");
+        a.download = stem + "-" + r.height + "p.ts";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        btn.textContent = "saved " + bytes(blob.size);
+      })
+      .catch(function (err) {
+        btn.textContent = "failed: " + err.message;
+      })
+      .then(function () { btn.disabled = false; });
   }
 
   function parseMaster(text) {
