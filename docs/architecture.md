@@ -154,17 +154,24 @@ empty.
 
 ## Deployment
 
-The API service uses the `CODE_DEPLOY` controller. Terraform registers a new
-task definition, and `scripts/deploy.sh` submits a CodeDeploy deployment with an
-inline `AppSpecContent` revision. CodeDeploy starts a green task set behind the
-test listener (`:8080`, reachable only from inside the ALB security group),
-waits for health, moves the production listener, and terminates blue after five
-minutes.
+The API service uses the `CODE_DEPLOY` controller where the account allows it.
+Terraform registers a new task definition, and `scripts/deploy.sh` submits a
+CodeDeploy deployment with an inline `AppSpecContent` revision. CodeDeploy
+starts a green task set behind the test listener (`:8080`, reachable only from
+inside the ALB security group), waits for health, moves the production listener,
+and terminates blue after five minutes.
 
 The deployment group rolls back on `DEPLOYMENT_FAILURE` and
 `DEPLOYMENT_STOP_ON_ALARM`, with the `api-5xx` and `api-unhealthy` alarm names
 attached. The worker rolls through plain Terraform, because workers have no
 inbound traffic to shift.
+
+This AWS account rejects CodeDeploy with `SubscriptionRequiredException` in
+every region tested. `dev.tfvars` therefore sets `enable_codedeploy = false`,
+the service uses the ECS rolling controller, and `scripts/deploy.sh` falls back
+to `aws ecs update-service --force-new-deployment`. The blue/green module stays
+in the repo and is used by accounts that have CodeDeploy. In this account there
+is no automatic rollback on a bad revision; the alarms still fire.
 
 GitHub Actions builds both images for `linux/arm64`, tags them with the first 12
 characters of the commit SHA, scans them with Trivy, pushes to ECR, then assumes
@@ -218,5 +225,5 @@ day. DynamoDB items carry `expires_at` (7 days) and TTL removes them; the
 | Public subnets with public IPs | No private egress isolation | Avoids NAT cost; S3/DynamoDB use gateway endpoints, worker has no ingress |
 | HTTP only | No TLS or custom domain | No certificate or domain is provisioned; demo URL is the ALB DNS name |
 | 6 worker task cap | Long bursts queue instead of scaling further | Fargate vCPU quota in a fresh account is 6; SQS absorbs the wait |
-| Single API task | API restart is a short outage | CodeDeploy green task set keeps the old one serving until health passes |
+| Single API task | API restart is a short outage | A rolling deploy starts the new task before draining the old one; blue/green keeps the old task set serving until health passes |
 | No CDN | Media egress comes from the ALB | Console traffic is small; S3 to Fargate stays inside the region |
